@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Webhook Platform & Cloud Push Architecture",
+    "output": ".archify/architecture-webhook-platform-20261202-203330/webhook-architecture.html",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    { "id": "phone", "type": "external", "label": "Phone App", "sublabel": "uploads once & sleeps", "pos": [40, 200], "size": [135, 62] },
+    { "id": "db", "type": "database", "label": "SQLite (webhooks.db)", "sublabel": "Outbox + Batches", "pos": [520, 50], "size": [150, 62] },
+    { "id": "api", "type": "backend", "label": "Primary Cloud API", "sublabel": "ASP.NET Core :5213", "pos": [275, 200], "size": [145, 62] },
+    { "id": "channel", "type": "messagebus", "label": "System.Threading.Channel", "sublabel": "bounded 10k queue", "pos": [510, 200], "size": [170, 62] },
+    { "id": "ingestor", "type": "backend", "label": "Channel Ingestor", "sublabel": "idempotent writer", "pos": [770, 200], "size": [145, 62] },
+    { "id": "dashboard", "type": "frontend", "label": "Live Dashboard", "sublabel": "wwwroot/index.html", "pos": [275, 350], "size": [145, 62] },
+    { "id": "partner", "type": "backend", "label": "Partner AI Cloud", "sublabel": "WebhookReceiver :5214", "pos": [520, 500], "size": [150, 62], "tag": "AI Coach" },
+    { "id": "worker", "type": "backend", "label": "Polly HTTP Worker", "sublabel": "HMAC + Circuit Breaker", "pos": [770, 350], "size": [145, 62] },
+    { "id": "webhooksite", "type": "external", "label": "webhook.site", "sublabel": "external inspector", "pos": [775, 500], "size": [135, 62] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Primary Cloud (:5213)", "wraps": ["db", "api", "channel", "ingestor", "dashboard", "worker"] },
+    { "kind": "security-group", "label": "Partner Cloud (:5214)", "wraps": ["partner"] }
+  ],
+  "connections": [
+    { "id": "phone-upload", "from": "phone", "to": "api", "label": "upload batch", "variant": "emphasis" },
+    { "id": "api-save-batch", "from": "api", "to": "db", "label": "store batch", "variant": "default" },
+    { "id": "api-enqueue", "from": "api", "to": "channel", "label": "enqueue", "variant": "emphasis" },
+    { "id": "channel-drain", "from": "channel", "to": "ingestor", "label": "ReadAllAsync", "variant": "dashed" },
+    { "id": "ingestor-outbox", "from": "ingestor", "to": "db", "label": "Outbox rows", "variant": "default" },
+    { "id": "worker-poll", "from": "worker", "to": "db", "label": "poll Pending", "variant": "dashed" },
+    { "id": "worker-partner", "from": "worker", "to": "partner", "label": "HMAC webhook", "variant": "security" },
+    { "id": "worker-site", "from": "worker", "to": "webhooksite", "label": "HMAC POST", "variant": "security" },
+    { "id": "partner-pull", "from": "partner", "to": "api", "label": "pull batch", "variant": "emphasis" },
+    { "id": "dash-primary", "from": "dashboard", "to": "api", "label": "poll state", "variant": "dashed" },
+    { "id": "dash-partner", "from": "dashboard", "to": "partner", "label": "poll insights", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Cloud Push Efficiency",
+      "items": [
+        "Phone uploads wearable telemetry batch once and receives 202 Accepted",
+        "Primary Cloud sends lightweight {userId, dataType, batchId} webhook",
+        "Partner AI Cloud pulls full batch backend-to-backend for trend analysis"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "4-Stage Durability & Resilience",
+      "items": [
+        "Bounded System.Threading.Channel decouples API latency from SQLite I/O",
+        "Unique (IdempotencyKey, TargetUrl) prevents duplicate outbox rows",
+        "Per-host Polly v8 retries 5xx, opens circuit on failures, and delays 429s via NextAttemptAt"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "HMAC-SHA256 Security",
+      "items": [
+        "Worker signs raw JSON body in X-Webhook-Signature",
+        "Partner Cloud verifies using StreamReader(leaveOpen: true) and CryptographicOperations.FixedTimeEquals"
+      ]
+    }
+  ]
+}

@@ -4,9 +4,10 @@ A .NET 10 transactional webhook publishing platform and HMAC-SHA256 receiver, bu
 
 ## Architecture & Flow Visualizer
 
-Open the interactive sequence diagram generated with Archify to inspect the full end-to-end flow:
+Open the interactive diagrams generated with Archify to inspect the full architecture and end-to-end flow:
 
-- **[Webhook Publisher & HMAC-SHA256 Receiver Flow](.archify/sequence-webhook-flow-20261202-171930/webhook-flow.html)**
+- **[Webhook Platform & Cloud Push Architecture](.archify/architecture-webhook-platform-20261202-203330/webhook-architecture.html)**
+- **[Webhook Publisher & HMAC-SHA256 Receiver Sequence](.archify/sequence-webhook-flow-20261202-171930/webhook-flow.html)**
 
 ### 4-Stage Pipeline
 
@@ -30,13 +31,16 @@ Your App Logic (POST /api/orders/checkout)
 
 | Path | Purpose |
 | :--- | :--- |
-| `Program.cs` | Publisher host, bounded `Channel<WebhookQueueItem>` setup, SQLite startup migration, and `/api/subscriptions`, `/api/orders/checkout`, `/api/receive-webhook` endpoints. |
+| `Program.cs` | Primary Cloud host (`:5213`): bounded `Channel<WebhookQueueItem>`, SQLite startup migrations, CORS, static dashboard hosting, and `/api/subscriptions`, `/api/orders/checkout`, `/api/receive-webhook`, `/api/devices/telemetry-upload`, `/api/partner/telemetry-batches/{batchId}`, `/api/dashboard/state`. |
 | `WebhookPublisher.cs` | Stage 1 producer: serializes the event payload with an `IdempotencyKey` and writes to `ChannelWriter<WebhookQueueItem>`. |
 | `WebhookChannelIngestor.cs` | Stage 2 background service: drains `ChannelReader<WebhookQueueItem>` and writes deduplicated `WebhookOutbox` rows to SQLite. |
-| `WebhookEngine.cs` | EF Core entities (`WebhookSubscription`, `WebhookOutbox`) and `WebhookDbContext` with unique `(IdempotencyKey, TargetUrl)` index. |
-| `WebhookProcessingWorker.cs` | Stage 3 background service: polls `Pending` outbox rows, signs payloads with HMAC-SHA256, and dispatches with Polly exponential backoff + jitter. |
-| `WebhookReceiver/` | Stage 4 standalone ASP.NET Core listener (`http://localhost:5214`) that buffers the raw body and verifies `X-Webhook-Signature` using `CryptographicOperations.FixedTimeEquals`. |
-| `verify-webhook-flow.ps1` | End-to-end PowerShell verification script that starts both apps, registers subscriptions, triggers checkout, and verifies HMAC-SHA256 delivery. |
+| `WebhookEngine.cs` | EF Core entities (`WebhookSubscription`, `WebhookOutbox` with `NextAttemptAt`, `WearableBatch`) and `WebhookDbContext` with unique `(IdempotencyKey, TargetUrl)` index. |
+| `WebhookProcessingWorker.cs` | Stage 3 background service: polls `Pending` outbox rows (respecting `NextAttemptAt`), signs payloads with HMAC-SHA256, and dispatches with per-host Polly exponential backoff + jitter, circuit breaker, and `429` delayed delivery. |
+| `WebhookReceiver/` | Stage 4 Partner AI Cloud listener (`:5214`): verifies `X-Webhook-Signature` using `CryptographicOperations.FixedTimeEquals`, pulls full wearable telemetry batches backend-to-backend on `wearable_update`, runs AI trend analysis, and exposes `GET /api/partner/insights`. |
+| `wwwroot/index.html` | Live Cloud Push Dashboard (`http://localhost:5213/` or `file:///c:/webhook/wwwroot/index.html`) with interactive phone upload simulator, 4-stage pipeline counters, outbox table, and Partner AI Coach insights. |
+| `verify-webhook-flow.ps1` | End-to-end PowerShell verification script that tests `order.created` delivery and HMAC-SHA256 verification against `WebhookReceiver` and `webhook.site`. |
+| `simulate-cloud-push.ps1` | End-to-end Cloud Push simulation script (`-KeepRunning` / `--KeepRunning` supported) that simulates a phone wearable telemetry upload, lightweight webhook delivery, backend-to-backend batch fetch, and AI trend analysis. |
+| `.archify/architecture-webhook-platform-20261202-203330/` | Archify architecture diagram (`candidate.json`), standalone HTML (`webhook-architecture.html`), and validation receipts. |
 | `.archify/sequence-webhook-flow-20261202-171930/` | Archify sequence diagram source (`candidate.json`), standalone HTML (`webhook-flow.html`), and validation receipts. |
 
 ## Getting Started
@@ -60,19 +64,35 @@ Start the **WebhookReceiver** (`http://localhost:5214`):
 dotnet run --project WebhookReceiver\WebhookReceiver.csproj
 ```
 
-### Run End-to-End Verification
+### Run End-to-End Verification & Cloud Push Simulation
+
+Verify `order.created` delivery and HMAC-SHA256 signatures:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\verify-webhook-flow.ps1
 ```
 
-The script ensures both services are running, subscribes `http://localhost:5214/api/receive-webhook` and your `webhook.site` endpoint to `order.created`, triggers `POST /api/orders/checkout`, and verifies that `X-Webhook-Signature` matches the locally computed HMAC-SHA256 digest of the raw JSON body.
+Simulate the **Cloud Push Pattern** (Phone upload → Lightweight `wearable_update` webhook → Partner backend-to-backend batch fetch → Wearable AI Coach):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\simulate-cloud-push.ps1 -KeepRunning
+```
+
+Then open the **Live Dashboard** at `http://localhost:5213/` (or `wwwroot/index.html` directly).
 
 ## API Endpoints
 
+### Primary Cloud (`:5213`)
 - `POST /api/subscriptions` — Register a webhook subscriber (`eventType`, `targetUrl`, `secretKey`, `isActive`).
 - `POST /api/orders/checkout` — Simulated order checkout that queues an `order.created` event into the Channel (supports optional `X-Idempotency-Key` header).
-- `POST /api/receive-webhook` — Secure receiver endpoint (available on both `WebhookReceiver` `:5214` and Publisher `:5213` for local testing) that validates `X-Webhook-Signature` against the raw request body.
+- `POST /api/devices/telemetry-upload` — Simulates a phone uploading a 12-reading wearable telemetry batch (`userId`, `scenario`: `steady` | `peak` | `rest`), stores it in SQLite, and fires a lightweight `wearable_update` webhook so the phone can sleep immediately (`202 Accepted`).
+- `GET /api/partner/telemetry-batches/{batchId}` — Backend-to-backend endpoint used by the Partner Cloud to pull the full wearable batch.
+- `GET /api/dashboard/state` — Returns live outbox rows, batches, subscriptions, and summary counts for the dashboard.
+- `POST /api/receive-webhook` — Local receiver test endpoint validating `X-Webhook-Signature` against the raw request body.
+
+### Partner AI Cloud (`:5214`)
+- `POST /api/receive-webhook` — Verifies `X-Webhook-Signature` in constant time, returns `200 OK` immediately, and triggers background batch fetch + AI wearable trend analysis for `wearable_update` events.
+- `GET /api/partner/insights` — Returns recent Wearable AI Coach trend analyses.
 
 ## Configuration
 

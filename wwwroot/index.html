@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cloud Push Pattern — Live Webhook & Wearable AI Coach Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131a2e;
+      --panel-2: #19223b;
+      --border: #263252;
+      --text: #e6ecff;
+      --muted: #8ea0c9;
+      --accent: #60a5fa;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, Segoe UI, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+    .container { max-width: 1280px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .badges { display: flex; gap: 10px; flex-wrap: wrap; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--panel); border: 1px solid var(--border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.err { background: var(--rose); box-shadow: 0 0 8px var(--rose); }
+
+    .controls {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; margin-bottom: 20px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    input, select {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 12px; font-size: 13px; outline: none;
+    }
+    button {
+      background: linear-gradient(135deg, #3b82f6, #6366f1);
+      color: white; border: none; border-radius: 8px; padding: 10px 16px;
+      font-size: 13px; font-weight: 600; cursor: pointer; margin-top: 14px;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    button:hover { opacity: 0.92; }
+    button:active { transform: scale(0.98); }
+    button.secondary {
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    }
+    .toast { font-size: 12px; color: var(--green); margin-top: 14px; }
+
+    .flow {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px;
+    }
+    @media (max-width: 960px) { .flow { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 600px) { .flow { grid-template-columns: 1fr; } }
+    .stage {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; position: relative; transition: border-color 0.25s ease;
+    }
+    .stage.active { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(96,165,250,0.25); }
+    .stage-num { font-size: 11px; font-weight: 700; color: var(--accent); text-transform: uppercase; }
+    .stage-title { font-size: 15px; font-weight: 700; margin: 4px 0 6px; }
+    .stage-desc { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .stage-metric { margin-top: 12px; font-size: 22px; font-weight: 700; color: var(--text); }
+    .stage-metric span { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+
+    .grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 16px; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; overflow: hidden;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; }
+    .card h2 span { font-size: 12px; color: var(--muted); font-weight: 500; }
+
+    .insight {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; margin-bottom: 10px;
+    }
+    .insight-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    }
+    .pill.sent, .pill.stable { background: rgba(52,211,153,0.15); color: var(--green); }
+    .pill.pending, .pill.rising { background: rgba(251,191,36,0.15); color: var(--amber); }
+    .pill.failed, .pill.spike, .pill.dip { background: rgba(251,113,133,0.15); color: var(--rose); }
+    .pill.falling { background: rgba(96,165,250,0.15); color: var(--accent); }
+
+    .bars { display: flex; align-items: flex-end; gap: 4px; height: 42px; margin: 8px 0; }
+    .bar {
+      flex: 1; background: linear-gradient(180deg, var(--accent), #3b82f6);
+      border-radius: 3px 3px 0 0; min-height: 4px;
+    }
+    .bar.high { background: linear-gradient(180deg, var(--rose), #e11d48); }
+    .bar.low { background: linear-gradient(180deg, var(--amber), #d97706); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+    .mono { font-family: Consolas, Monaco, monospace; font-size: 11px; color: var(--muted); }
+    .empty { color: var(--muted); font-size: 13px; padding: 12px 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Cloud Push Pattern — Live Webhook &amp; Wearable AI Coach</h1>
+        <div class="subtitle">Phone uploads once &amp; sleeps → Lightweight webhook → Partner backend-to-backend fetch &amp; AI trend analysis</div>
+      </div>
+      <div class="badges">
+        <div class="badge"><span id="dot-primary" class="dot"></span>Primary Cloud (:5213)</div>
+        <div class="badge"><span id="dot-partner" class="dot"></span>Partner AI Cloud (:5214)</div>
+        <div class="badge" id="sub-count">Subscriptions: —</div>
+      </div>
+    </header>
+
+    <section class="controls">
+      <div class="field">
+        <label for="userId">User ID</label>
+        <input id="userId" value="123" style="width: 110px;" />
+      </div>
+      <div class="field">
+        <label for="scenario">Wearable Scenario</label>
+        <select id="scenario">
+          <option value="steady">Steady Baseline (68–84 bpm)</option>
+          <option value="peak">High-Intensity Peak (up to 164 bpm)</option>
+          <option value="rest">Low-Activity Rest (down to 52 bpm)</option>
+        </select>
+      </div>
+      <button id="btn-upload">Simulate Phone Wearable Upload</button>
+      <button id="btn-subscribe" class="secondary">Ensure Partner Subscription</button>
+      <div id="toast" class="toast"></div>
+    </section>
+
+    <section class="flow">
+      <div class="stage" id="stage-1">
+        <div class="stage-num">1. Phone App</div>
+        <div class="stage-title">Batch Upload &amp; Sleep</div>
+        <div class="stage-desc">Uploads 12 wearable readings once, gets <code>202 Accepted</code>, and drops out to save battery.</div>
+        <div class="stage-metric" id="m-batches">0<span>batches</span></div>
+      </div>
+      <div class="stage" id="stage-2">
+        <div class="stage-num">2. Primary Cloud</div>
+        <div class="stage-title">Channel → SQLite Outbox</div>
+        <div class="stage-desc">Stores heavy batch &amp; queues lightweight <code>{"userId","dataType","batchId"}</code>.</div>
+        <div class="stage-metric" id="m-pending">0<span>pending</span></div>
+      </div>
+      <div class="stage" id="stage-3">
+        <div class="stage-num">3. Polly Worker</div>
+        <div class="stage-title">HMAC + Circuit Breaker</div>
+        <div class="stage-desc">Signs payload with <code>X-Webhook-Signature</code>, retries 5xx, delays 429s.</div>
+        <div class="stage-metric" id="m-sent">0<span>sent</span></div>
+      </div>
+      <div class="stage" id="stage-4">
+        <div class="stage-num">4. Partner AI Cloud</div>
+        <div class="stage-title">Pull Batch &amp; Analyze</div>
+        <div class="stage-desc">Verifies HMAC, pulls full batch backend-to-backend, runs Wearable AI Coach.</div>
+        <div class="stage-metric" id="m-insights">0<span>insights</span></div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h2>Partner Wearable AI Coach Insights <span id="partner-status">Polling :5214</span></h2>
+        <div id="insights-list"><div class="empty">Waiting for wearable_update webhooks...</div></div>
+      </div>
+
+      <div class="card">
+        <h2>Primary Cloud Outbox &amp; Batches <span id="outbox-status">Polling :5213</span></h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Target</th>
+              <th>Status</th>
+              <th>Retries</th>
+            </tr>
+          </thead>
+          <tbody id="outbox-body">
+            <tr><td colspan="4" class="empty">No outbox deliveries yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const PRIMARY = window.location.protocol === 'file:' ? 'http://127.0.0.1:5213' : '';
+    const PARTNER = 'http://127.0.0.1:5214';
+    const toast = document.getElementById('toast');
+
+    function showToast(msg, isErr = false) {
+      toast.style.color = isErr ? 'var(--rose)' : 'var(--green)';
+      toast.textContent = msg;
+      setTimeout(() => { if (toast.textContent === msg) toast.textContent = ''; }, 5000);
+    }
+
+    async function ensureSubscription() {
+      try {
+        const stateRes = await fetch(`${PRIMARY}/api/dashboard/state`);
+        const state = await stateRes.json();
+        const exists = (state.subscriptions || []).some(
+          s => s.eventType === 'wearable_update' && s.targetUrl.includes('127.0.0.1:5214/api/receive-webhook')
+        );
+        if (!exists) {
+          await fetch(`${PRIMARY}/api/subscriptions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              eventType: 'wearable_update',
+              targetUrl: 'http://127.0.0.1:5214/api/receive-webhook',
+              secretKey: 'my_super_secret_key',
+              isActive: true
+            })
+          });
+          showToast('Registered wearable_update -> Partner Cloud (:5214)');
+        } else {
+          showToast('Partner Cloud subscription already active.');
+        }
+      } catch (e) {
+        showToast('Failed to register subscription: ' + e.message, true);
+      }
+    }
+
+    document.getElementById('btn-subscribe').addEventListener('click', ensureSubscription);
+
+    document.getElementById('btn-upload').addEventListener('click', async () => {
+      const userId = document.getElementById('userId').value || '123';
+      const scenario = document.getElementById('scenario').value;
+      try {
+        const res = await fetch(`${PRIMARY}/api/devices/telemetry-upload`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId, scenario })
+        });
+        const data = await res.json();
+        showToast(`Phone uploaded batch ${data.batchId.slice(0, 8)}... & went to sleep!`);
+        refresh();
+      } catch (e) {
+        showToast('Upload failed: ' + e.message, true);
+      }
+    });
+
+    function renderBars(values) {
+      if (!values || !values.length) return '';
+      const max = Math.max(...values, 150);
+      return `<div class="bars">${values.map(v => {
+        const h = Math.max(8, Math.round((v / max) * 40));
+        const cls = v >= 145 ? 'bar high' : v <= 55 ? 'bar low' : 'bar';
+        return `<div class="${cls}" style="height:${h}px" title="${v} bpm"></div>`;
+      }).join('')}</div>`;
+    }
+
+    async function refresh() {
+      try {
+        const res = await fetch(`${PRIMARY}/api/dashboard/state`);
+        const data = await res.json();
+        document.getElementById('dot-primary').className = 'dot ok';
+        document.getElementById('sub-count').textContent = `Subscriptions: ${data.subscriptions.length}`;
+        document.getElementById('m-batches').innerHTML = `${data.counts.batches}<span>batches (${data.counts.partnerFetched} pulled)</span>`;
+        document.getElementById('m-pending').innerHTML = `${data.counts.pending}<span>pending</span>`;
+        document.getElementById('m-sent').innerHTML = `${data.counts.sent}<span>sent</span>`;
+
+        document.getElementById('stage-2').classList.toggle('active', data.counts.pending > 0);
+        document.getElementById('stage-3').classList.toggle('active', data.counts.sent > 0);
+
+        const tbody = document.getElementById('outbox-body');
+        if (!data.outbox.length) {
+          tbody.innerHTML = '<tr><td colspan="4" class="empty">No outbox deliveries yet.</td></tr>';
+        } else {
+          tbody.innerHTML = data.outbox.slice(0, 8).map(o => {
+            const cls = o.status.toLowerCase();
+            const time = new Date(o.createdAt).toLocaleTimeString();
+            const target = o.targetUrl.replace(/^https?:\/\//, '').slice(0, 32);
+            return `<tr>
+              <td class="mono">${time}</td>
+              <td class="mono" title="${o.targetUrl}">${target}</td>
+              <td><span class="pill ${cls}">${o.status}</span></td>
+              <td>${o.retryCount}</td>
+            </tr>`;
+          }).join('');
+        }
+      } catch {
+        document.getElementById('dot-primary').className = 'dot err';
+      }
+
+      try {
+        const res = await fetch(`${PARTNER}/api/partner/insights`);
+        const list = await res.json();
+        document.getElementById('dot-partner').className = 'dot ok';
+        document.getElementById('m-insights').innerHTML = `${list.length}<span>insights</span>`;
+        document.getElementById('stage-4').classList.toggle('active', list.length > 0);
+
+        const container = document.getElementById('insights-list');
+        if (!list.length) {
+          container.innerHTML = '<div class="empty">Waiting for wearable_update webhooks...</div>';
+        } else {
+          container.innerHTML = list.slice(0, 5).map(i => {
+            const trendCls = i.peakDetected ? 'spike' : i.lowDetected ? 'dip' : i.trend.toLowerCase();
+            return `<div class="insight">
+              <div class="insight-head">
+                <strong>User ${i.userId} <span class="mono">(${i.batchId.slice(0, 8)})</span></strong>
+                <span class="pill ${trendCls}">${i.trend} • Avg ${i.avgValue} bpm</span>
+              </div>
+              ${renderBars(i.values)}
+              <div style="font-size:12px; color:var(--text);">${i.coachingTip}</div>
+              <div class="mono" style="margin-top:4px;">Range: ${i.minValue}–${i.maxValue} bpm • ${i.readingCount} readings • ${new Date(i.analyzedAt).toLocaleTimeString()}</div>
+            </div>`;
+          }).join('');
+        }
+      } catch {
+        document.getElementById('dot-partner').className = 'dot err';
+      }
+    }
+
+    refresh();
+    setInterval(refresh, 1500);
+  </script>
+</body>
+</html>

@@ -29,13 +29,26 @@ public class WebhookOutbox
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
-// 3. Database Context
+// 3. Stores heavy wearable telemetry batches in Primary Cloud so the phone can sleep immediately
+public class WearableBatch
+{
+    [Key]
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string UserId { get; set; } = string.Empty;
+    public string ReadingsJson { get; set; } = "[]";
+    public int ReadingCount { get; set; }
+    public DateTime UploadedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? FetchedByPartnerAt { get; set; }
+}
+
+// 4. Database Context
 public class WebhookDbContext : DbContext
 {
     public WebhookDbContext(DbContextOptions<WebhookDbContext> options) : base(options) { }
     
     public DbSet<WebhookSubscription> Subscriptions => Set<WebhookSubscription>();
     public DbSet<WebhookOutbox> Outbox => Set<WebhookOutbox>();
+    public DbSet<WearableBatch> WearableBatches => Set<WearableBatch>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

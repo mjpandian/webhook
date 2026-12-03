@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "089db233-1eb2-465f-ad8b-56876c0ad545",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\webhook\\.archify\\architecture-webhook-platform-20261202-203330\\candidate.json",
+  "output": "C:\\webhook\\.archify\\architecture-webhook-platform-20261202-203330\\webhook-architecture.html",
+  "specification": {
+    "sha256": "b17814a8a7ea97f9be274daf124d834db2cae01b8199342199a9577166371301",
+    "bytes": 4095
+  },
+  "artifact": {
+    "sha256": "1a05ce4d42b3591accd3ff42d0c838302547adf0c744665a9ea0880d2b3cbdf8",
+    "bytes": 829851
+  }
+}

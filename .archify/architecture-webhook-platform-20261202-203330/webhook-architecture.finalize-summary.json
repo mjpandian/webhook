@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\webhook\\.archify\\architecture-webhook-platform-20261202-203330\\candidate.json",
+    "sha256": "83dc5b5b89010d4383997ea02f641e2a389cbdfd70a2f909ece53304d3ccca8c",
+    "bytes": 4084
+  },
+  "artifact": {
+    "path": "C:\\webhook\\.archify\\architecture-webhook-platform-20261202-203330\\webhook-architecture.html",
+    "sha256": "1d1873d341501e2bc2b5ff10461e14675afb496ed4b051eecffee4333543f3a7",
+    "bytes": 829840
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\webhook\\.archify\\architecture-webhook-platform-20261202-203330\\webhook-architecture.finalize.json",
+    "summaryReceipt": "C:\\webhook\\.archify\\architecture-webhook-platform-20261202-203330\\webhook-architecture.finalize-summary.json",
+    "browserCheckReceipt": "C:\\webhook\\.archify\\architecture-webhook-platform-20261202-203330\\webhook-architecture.browser-check.json"
+  },
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.3.4",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.4",
+    "severity": "normal",
+    "summary": "Defaults Explainer to lightweight offer mode with opt-in proactive and opt-out on-demand, and links contributor card replies to archify.si.",
+    "checkedAt": "2026-12-03T01:19:46.016Z",
+    "source": "cache",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.2.0 → 3.3.4. A previous check at 2026-12-03T01:19:46.016Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.4. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:5fe3dc8ea44ba520fb85bdd7ab7f0ceff6ee8c8957eef91d6540dc947d8c5f99"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 6282,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "resolvedCrossovers": 1,
+      "routesOverSuggestedBends": 1
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [
+        {
+          "left": {
+            "id": "channel-drain",
+            "from": "channel",
+            "to": "ingestor",
+            "label": "ReadAllAsync",
+            "collectionIndex": 3,
+            "artifactIndex": 4
+          },
+          "right": {
+            "id": "worker-poll",
+            "from": "worker",
+            "to": "db",
+            "label": "poll Pending",
+            "collectionIndex": 5,
+            "artifactIndex": 6
+          },
+          "point": [
+            763.8,
+            238
+          ]
+        }
+      ],
+      "detours": [
+        {
+          "relationship": {
+            "id": "worker-poll",
+            "from": "worker",
+            "to": "db",
+            "label": "poll Pending",
+            "collectionIndex": 5,
+            "artifactIndex": 6
+          },
+          "bends": 4,
+          "stretch": 1
+        }
+      ],
+      "truncated": false
+    },
+    "hints": [
+      "channel → ingestor crosses worker → db: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor.",
+      "worker → db needs 4 bends: move node worker or db so they share a row or column with matching centers, or sit diagonally with a clear corner."
+    ],
+    "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
+  }
+}
