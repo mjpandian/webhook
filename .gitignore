@@ -1,0 +1,22 @@
+# .NET build artifacts
+bin/
+obj/
+WebhookReceiver/bin/
+WebhookReceiver/obj/
+
+# Local SQLite database
+webhooks.db
+webhooks.db-shm
+webhooks.db-wal
+
+# IDE / OS files
+.vs/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+
+# Agent harness scratch state
+plan.md
+checks.md
+progress.md

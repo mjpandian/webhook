@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Webhook Publisher & HMAC-SHA256 Receiver Flow",
+    "output": ".archify/sequence-webhook-flow-20261202-171930/webhook-flow.html",
+    "quality_profile": "showcase"
+  },
+  "participants": [
+    { "id": "client", "type": "external", "label": "Client", "sublabel": "verify script" },
+    { "id": "api", "type": "backend", "label": "Publisher API", "sublabel": "localhost:5213" },
+    { "id": "db", "type": "database", "label": "SQLite Outbox", "sublabel": "webhooks.db" },
+    { "id": "worker", "type": "messagebus", "label": "Outbox Worker", "sublabel": "Polly + HMAC" },
+    { "id": "receiver", "type": "backend", "label": "WebhookReceiver", "sublabel": "localhost:5214" },
+    { "id": "webhooksite", "type": "external", "label": "webhook.site", "sublabel": "9d9d6a4f" }
+  ],
+  "segments": [
+    { "from": 145, "to": 325, "label": "Subscribe & Checkout" },
+    { "from": 335, "to": 420, "label": "Outbox Poll" },
+    { "from": 430, "to": 585, "label": "HMAC Delivery & Ack" }
+  ],
+  "messages": [
+    { "id": "sub-register", "from": "client", "to": "api", "y": 160, "label": "POST /api/subscriptions", "variant": "default" },
+    { "id": "sub-save", "from": "api", "to": "db", "y": 190, "label": "save subscription + SecretKey", "variant": "default" },
+    { "id": "sub-ok", "from": "api", "to": "client", "y": 220, "label": "201 Created", "variant": "return" },
+    { "id": "checkout", "from": "client", "to": "api", "y": 252, "label": "POST /api/orders/checkout", "variant": "emphasis" },
+    { "id": "outbox-insert", "from": "api", "to": "db", "y": 282, "label": "insert Pending Outbox rows", "variant": "emphasis" },
+    { "id": "checkout-ok", "from": "api", "to": "client", "y": 312, "label": "200 OK (queued)", "variant": "return" },
+    { "id": "worker-poll", "from": "worker", "to": "db", "y": 350, "label": "poll Pending batch (5s)", "variant": "dashed" },
+    { "id": "worker-jobs", "from": "db", "to": "worker", "y": 380, "label": "Outbox rows + SecretKey", "variant": "return" },
+    { "id": "sign-local", "from": "worker", "to": "receiver", "y": 445, "label": "POST + X-Webhook-Signature", "variant": "security" },
+    { "id": "verify-local", "from": "receiver", "to": "worker", "y": 475, "label": "FixedTimeEquals -> 200 OK", "variant": "return" },
+    { "id": "sign-site", "from": "worker", "to": "webhooksite", "y": 508, "label": "POST + X-Webhook-Signature", "variant": "security" },
+    { "id": "verify-site", "from": "webhooksite", "to": "worker", "y": 538, "label": "200 OK (logged in UI)", "variant": "return" },
+    { "id": "mark-sent", "from": "worker", "to": "db", "y": 570, "label": "update Status = Sent", "variant": "default" }
+  ],
+  "activations": [
+    { "participant": "api", "from": 155, "to": 318, "type": "backend" },
+    { "participant": "db", "from": 185, "to": 290, "type": "database" },
+    { "participant": "worker", "from": 345, "to": 576, "type": "messagebus" },
+    { "participant": "receiver", "from": 440, "to": 482, "type": "backend" },
+    { "participant": "webhooksite", "from": 503, "to": 545, "type": "external" }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Transactional Outbox",
+      "items": [
+        "Checkout writes Pending rows to webhooks.db and returns 200 OK immediately",
+        "WebhookProcessingWorker polls every 5s and retries up to 3x via Polly"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "HMAC-SHA256 Verification",
+      "items": [
+        "Worker signs the exact raw JSON body with SecretKey in X-Webhook-Signature",
+        "WebhookReceiver buffers raw body and compares with FixedTimeEquals"
+      ]
+    }
+  ]
+}

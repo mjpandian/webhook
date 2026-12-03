@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "f1dff7ea-7e3c-4d07-97f2-d8137036c009",
+  "status": "current",
+  "command": "deliver",
+  "type": "sequence",
+  "input": "C:\\webhook\\.archify\\sequence-webhook-flow-20261202-171930\\candidate.json",
+  "output": "C:\\webhook\\.archify\\sequence-webhook-flow-20261202-171930\\webhook-flow.html",
+  "specification": {
+    "sha256": "0c5481d7e7a747f97c88e70f850f7c94ffcc79abdae0645734fba390083cfbee",
+    "bytes": 3698
+  },
+  "artifact": {
+    "sha256": "8bfa810ab476dfd3e948ed3a18f7c6a3104d87b9c98df48774f952057a1fa703",
+    "bytes": 819934
+  }
+}
